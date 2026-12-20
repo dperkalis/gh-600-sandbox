@@ -8,7 +8,6 @@ on:
         type: choice
         default: "v2"
         options:
-          - "v1"
           - "v2"
       simulate_mismatch:
         description: "Simulate a contract mismatch between parallel Backend and Test agents"
