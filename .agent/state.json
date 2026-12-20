@@ -1,0 +1,15 @@
+{
+  "task_id": "LAB-A-001",
+  "status": "in_progress",
+  "base_branch": "main",
+  "base_commit_sha": "REPLACE_WITH_HEAD_SHA",
+  "completed_steps": [
+    "Initialized calculateDiscount utility",
+    "Added baseline node:test unit tests"
+  ],
+  "decisions": [
+    "Round currency outputs to 2 decimal places using Number.toFixed(2)",
+    "Keep zero external runtime dependencies"
+  ],
+  "next_step": "Add support for optional maxDiscountCap parameter with unit tests"
+}
