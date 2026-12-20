@@ -1,0 +1,5 @@
+# Protect CI/CD, security-sensitive auth code, and test integrity (prevents reward hacking)
+.github/workflows/  dperkalis
+.github/hooks/      dperkalis
+src/auth/           dperkalis
+tests/              dperkalis
