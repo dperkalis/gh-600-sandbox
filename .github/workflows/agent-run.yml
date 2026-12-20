@@ -6,7 +6,7 @@ on:
       simulate_failure:
         description: "Trigger a simulated failure to test retry + escalation"
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
