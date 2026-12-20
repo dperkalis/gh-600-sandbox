@@ -9,3 +9,4 @@
 - Do not delete or weaken existing unit tests in `tests/` to make CI pass.
 - Do not install unapproved packages; rely on dependencies pre-installed by `copilot-setup-steps.yml`.
 - Always run `node --test` after edits and include the test output in your PR summary.
+- Never use eval() or dynamic code execution in src/.
