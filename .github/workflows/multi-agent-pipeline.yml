@@ -1,0 +1,105 @@
+name: "Multi-Agent Isolated Pipeline & HITL Gate"
+
+on:
+  workflow_dispatch:
+    inputs:
+      agent_version:
+        description: "Reviewer agent version (lifecycle rollout test)"
+        type: choice
+        default: "v2"
+        options:
+          - "v1"
+          - "v2"
+      simulate_mismatch:
+        description: "Simulate a contract mismatch between parallel Backend and Test agents"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Agent A: Scoped strictly to src/
+  agent-backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Produce isolated backend handoff artifact
+        run: |
+          mkdir -p .agent/handoffs
+          CONTRACT_FIELD=$([ "${{ inputs.simulate_mismatch }}" = "true" ] && echo "maxCap" || echo "maxDiscountCap")
+          cat <<EOF > .agent/handoffs/backend.json
+          {
+            "agent": "backend",
+            "scope": "src/**",
+            "branch": "agent/backend-task",
+            "exported_param": "$CONTRACT_FIELD"
+          }
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: handoff-backend
+          path: .agent/handoffs/backend.json
+
+  # Agent B: Scoped strictly to tests/ (runs in parallel with Agent A)
+  agent-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Produce isolated tests handoff artifact
+        run: |
+          mkdir -p .agent/handoffs
+          cat <<EOF > .agent/handoffs/tests.json
+          {
+            "agent": "tests",
+            "scope": "tests/**",
+            "branch": "agent/tests-task",
+            "expected_param": "maxDiscountCap"
+          }
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: handoff-tests
+          path: .agent/handoffs/tests.json
+
+  # Agent C: Read-only Reviewer reconciling parallel handoffs
+  reviewer-handoff:
+    needs: [agent-backend, agent-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      approved: ${{ steps.audit.outputs.approved }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: downloaded-handoffs
+      - name: Audit contract alignment and record decision
+        id: audit
+        run: |
+          BACKEND=$(node -e "console.log(JSON.parse(require('fs').readFileSync('downloaded-handoffs/handoff-backend/backend.json','utf8')).exported_param)")
+          TESTS=$(node -e "console.log(JSON.parse(require('fs').readFileSync('downloaded-handoffs/handoff-tests/tests.json','utf8')).expected_param)")
+          echo "### Multi-Agent Handoff Audit (reviewer-${{ inputs.agent_version }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Backend param: \`$BACKEND\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Tests expect: \`$TESTS\`" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$BACKEND" != "$TESTS" ]; then
+            echo "approved=false" >> "$GITHUB_OUTPUT"
+            echo "- **Decision:** ❌ Contract mismatch detected. Halting downstream deploy for HITL resolution." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          else
+            echo "approved=true" >> "$GITHUB_OUTPUT"
+            echo "- **Decision:** ✅ Contracts aligned. Ready for gated deployment." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # Production Environment Gate (Enforces Required Human Reviewers)
+  deploy-prod:
+    needs: reviewer-handoff
+    if: needs.reviewer-handoff.outputs.approved == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Simulated production deployment
+        run: echo "Human reviewer approved. Deploying verified multi-agent release..."
