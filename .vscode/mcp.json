@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "github-remote": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${input:github_mcp_pat}"
+      },
+      "tools": [
+        "get_issue",
+        "list_issues",
+        "add_issue_comment",
+        "get_pull_request"
+      ]
+    }
+  },
+  "inputs": [
+    {
+      "id": "github_mcp_pat",
+      "type": "promptString",
+      "description": "Scoped GitHub Personal Access Token (Issues/PR read + comment)",
+      "password": true
+    }
+  ]
+}
