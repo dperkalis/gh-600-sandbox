@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "node -e \"const fs=require('fs'); const input=fs.readFileSync(0,'utf8'); if(/rm -rf|git push.*main|tests\\//.test(input)){ console.log(JSON.stringify({permissionDecision:'deny', reason:'Blocked by deterministic guardrail: protected path or destructive command.'})); } else { console.log(JSON.stringify({permissionDecision:'allow'})); }\""
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "echo \"[AUDIT] Tool execution completed at $(date -u +%Y-%m-%dT%H:%M:%SZ)\" >> .agent/audit.log"
+      }
+    ]
+  }
+}
